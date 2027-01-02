@@ -67,6 +67,8 @@ const selectedModel = computed<string>({
     }
   }
 });
+
+const depthAvailable = computed(() => useSettingsStore().general.supportedBackends?.includes("RUBIK"));
 </script>
 
 <template>
@@ -161,6 +163,17 @@ const selectedModel = computed<string>({
       @update:modelValue="
         (value: ContourSortMode) =>
           useCameraSettingsStore().changeCurrentPipelineSetting({ contourSortMode: value }, false)
+      "
+    />
+    <pv-switch
+      v-if="depthAvailable"
+      v-model="currentPipelineSettings.enableDepth"
+      :switch-cols="interactiveCols"
+      label="Depth Overlay"
+      tooltip="Run a depth model on this stream to sort detections by relative closeness and overlay a depth heatmap on the output stream."
+      @update:modelValue="
+        (value: boolean | undefined) =>
+          value !== undefined && useCameraSettingsStore().changeCurrentPipelineSetting({ enableDepth: value }, false)
       "
     />
   </div>

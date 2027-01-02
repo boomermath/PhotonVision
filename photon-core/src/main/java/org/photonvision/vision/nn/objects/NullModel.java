@@ -15,20 +15,20 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package org.photonvision.vision.objects;
+package org.photonvision.vision.nn.objects;
 
 import java.nio.file.Path;
 import java.util.List;
 import org.opencv.core.Mat;
-import org.photonvision.common.configuration.NeuralNetworkModelManager.Family;
 import org.photonvision.common.configuration.NeuralNetworkModelsSettings.ModelProperties;
+import org.photonvision.vision.nn.Model;
 import org.photonvision.vision.pipe.impl.NeuralNetworkPipeResult;
 
 /**
  * A 'null' implementation of the {@link Model} and {@link ObjectDetector} interfaces. This is used
  * when no model is available to load.
  */
-public class NullModel implements Model, ObjectDetector {
+public class NullModel implements ObjectDetectionModel, ObjectDetector {
     // Singleton instance
     public static final NullModel INSTANCE = new NullModel();
 
@@ -46,16 +46,6 @@ public class NullModel implements Model, ObjectDetector {
     @Override
     public Path getPath() {
         return Path.of("null");
-    }
-
-    @Override
-    public String getNickname() {
-        return "NullModel";
-    }
-
-    @Override
-    public Family getFamily() {
-        return null;
     }
 
     @Override

@@ -15,25 +15,18 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package org.photonvision.vision.objects;
+package org.photonvision.vision.nn;
 
 import java.nio.file.Path;
-import org.photonvision.common.configuration.NeuralNetworkModelManager.Family;
 import org.photonvision.common.configuration.NeuralNetworkModelsSettings.ModelProperties;
 
 public interface Model {
-    public ObjectDetector load();
-
     /**
      * Gets the path to the model file. This is being used as a UID.
      *
      * @return the path to the model file (for use as a UID)
      */
     public Path getPath();
-
-    public String getNickname();
-
-    public Family getFamily();
 
     public ModelProperties getProperties();
 

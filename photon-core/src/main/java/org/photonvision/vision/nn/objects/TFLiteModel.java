@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package org.photonvision.vision.objects;
+package org.photonvision.vision.nn.objects;
 
 import java.io.File;
 import java.nio.file.Path;
@@ -24,7 +24,7 @@ import org.photonvision.common.configuration.NeuralNetworkModelManager.Version;
 import org.photonvision.common.configuration.NeuralNetworkModelsSettings.ModelProperties;
 import org.photonvision.tflite.TFLiteJNI.TFLiteSource;
 
-public class TFLiteModel implements Model {
+public class TFLiteModel implements ObjectDetectionModel {
     public final File modelFile;
     public final ModelProperties properties;
     public final TFLiteSource backend;
@@ -66,14 +66,6 @@ public class TFLiteModel implements Model {
     /** Return the unique identifier for the model. In this case, it's the model's path. */
     public Path getPath() {
         return properties.modelPath();
-    }
-
-    public String getNickname() {
-        return properties.nickname();
-    }
-
-    public Family getFamily() {
-        return properties.family();
     }
 
     public ModelProperties getProperties() {

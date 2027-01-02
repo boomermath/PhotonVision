@@ -287,6 +287,12 @@ public class NeuralNetworkModelsSettings {
         return modelPathToProperties.values().toArray(new ModelProperties[0]);
     }
 
+    public ModelProperties[] getModelsForTask(NeuralNetworkModelManager.Task task) {
+        return modelPathToProperties.values().stream()
+                .filter(m -> m.version.task() == task)
+                .toArray(ModelProperties[]::new);
+    }
+
     /**
      * Change the nickname of a {@link ModelProperties} object.
      *

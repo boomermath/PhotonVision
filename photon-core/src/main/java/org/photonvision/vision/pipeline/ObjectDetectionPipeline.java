@@ -22,8 +22,9 @@ import java.util.Optional;
 import org.photonvision.common.configuration.NeuralNetworkModelManager;
 import org.photonvision.vision.frame.Frame;
 import org.photonvision.vision.frame.FrameThresholdType;
-import org.photonvision.vision.objects.Model;
-import org.photonvision.vision.objects.NullModel;
+import org.photonvision.vision.nn.depth.DepthMap;
+import org.photonvision.vision.nn.objects.NullModel;
+import org.photonvision.vision.nn.objects.ObjectDetectionModel;
 import org.photonvision.vision.opencv.DualOffsetValues;
 import org.photonvision.vision.pipe.CVPipe.CVPipeResult;
 import org.photonvision.vision.pipe.impl.*;
@@ -32,6 +33,7 @@ import org.photonvision.vision.pipeline.result.CVPipelineResult;
 import org.photonvision.vision.target.PotentialTarget;
 import org.photonvision.vision.target.TargetOrientation;
 import org.photonvision.vision.target.TrackedTarget;
+import org.wpilib.util.Pair;
 
 public class ObjectDetectionPipeline
         extends CVPipeline<CVPipelineResult, ObjectDetectionPipelineSettings> {
@@ -40,6 +42,7 @@ public class ObjectDetectionPipeline
     private final SortContoursPipe sortContoursPipe = new SortContoursPipe();
     private final Collect2dTargetsPipe collect2dTargetsPipe = new Collect2dTargetsPipe();
     private final FilterObjectDetectionsPipe filterContoursPipe = new FilterObjectDetectionsPipe();
+    private final DepthDetectionPipe depthDetectionPipe = new DepthDetectionPipe();
 
     public static final FrameThresholdType PROCESSING_TYPE = FrameThresholdType.NONE;
 
@@ -55,7 +58,7 @@ public class ObjectDetectionPipeline
 
     @Override
     protected void setPipeParamsImpl() {
-        Optional<Model> selectedModel =
+        Optional<ObjectDetectionModel> selectedModel =
                 settings.model != null
                         ? NeuralNetworkModelManager.getInstance()
                                 .getModel(settings.model.modelPath())
@@ -63,7 +66,8 @@ public class ObjectDetectionPipeline
 
         // If the desired model couldn't be found, log an error and try to use the default model
         if (selectedModel.isEmpty()) {
-            selectedModel = NeuralNetworkModelManager.getInstance().getDefaultModel();
+            selectedModel =
+                    NeuralNetworkModelManager.getInstance().getDefaultObjectDetectionModel();
         }
 
         // If the model remains empty, use the NullModel
@@ -102,6 +106,9 @@ public class ObjectDetectionPipeline
                         settings.contourTargetOffsetPointEdge,
                         settings.contourTargetOrientation,
                         frameStaticProperties));
+
+        depthDetectionPipe.setParams(
+                new DepthDetectionPipe.DepthDetectionPipeParams(settings.enableDepth));
     }
 
     @Override
@@ -113,8 +120,6 @@ public class ObjectDetectionPipeline
         sumPipeNanosElapsed += neuralNetworkResult.nanosElapsed;
 
         var names = objectDetectorPipe.getClassNames();
-
-        frame.colorImage.getMat().copyTo(frame.processedImage.getMat());
 
         var filterContoursResult = filterContoursPipe.run(neuralNetworkResult.output);
         sumPipeNanosElapsed += filterContoursResult.nanosElapsed;
@@ -130,16 +135,32 @@ public class ObjectDetectionPipeline
                 collect2dTargetsPipe.run(sortContoursResult.output);
         sumPipeNanosElapsed += collect2dTargetsResult.nanosElapsed;
 
+        List<TrackedTarget> collectedTargets = collect2dTargetsResult.output;
+
+        var depthDetection = depthDetectionPipe.run(Pair.of(frame.colorImage, collectedTargets));
+        sumPipeNanosElapsed += depthDetection.nanosElapsed;
+
+        var src = frame.colorImage.getMat();
+        var dst = frame.processedImage.getMat();
+
+        // we copy over depth map if it is available, and the user
+        // has indicated via the UI toggle that they want to view the processed stream
+        long start = System.nanoTime();
+        try (DepthMap depthMap = depthDetection.output) {
+            if (depthMap != null && settings.outputShouldShow) {
+                depthMap.drawDepthMap(src, dst);
+            } else {
+                src.copyTo(dst);
+            }
+        }
+        sumPipeNanosElapsed += (System.nanoTime() - start);
+        // rather than making another pipe class, we just time the drawing directly
+
         var fpsResult = calculateFPSPipe.run(null);
         var fps = fpsResult.output;
 
         return new CVPipelineResult(
-                frame.sequenceID,
-                sumPipeNanosElapsed,
-                fps,
-                collect2dTargetsResult.output,
-                frame,
-                names);
+                frame.sequenceID, sumPipeNanosElapsed, fps, collectedTargets, frame, names);
     }
 
     @Override
@@ -149,6 +170,7 @@ public class ObjectDetectionPipeline
         sortContoursPipe.release();
         collect2dTargetsPipe.release();
         filterContoursPipe.release();
+        depthDetectionPipe.release();
         super.release();
     }
 }

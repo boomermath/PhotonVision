@@ -340,6 +340,7 @@ export interface ObjectDetectionPipelineSettings extends PipelineSettings {
   confidence: number;
   nms: number;
   box_thresh: number;
+  enableDepth: boolean;
   model: ObjectDetectionModelProperties;
 }
 
@@ -358,6 +359,7 @@ export const DefaultObjectDetectionPipelineSettings: ObjectDetectionPipelineSett
   confidence: 0.9,
   nms: 0.45,
   box_thresh: 0.25,
+  enableDepth: false,
   model: {} as ObjectDetectionModelProperties
 };
 

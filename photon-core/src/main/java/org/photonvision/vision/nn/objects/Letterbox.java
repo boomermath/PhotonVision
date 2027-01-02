@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package org.photonvision.vision.objects;
+package org.photonvision.vision.nn.objects;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -29,9 +29,9 @@ import org.opencv.imgproc.Imgproc;
 import org.photonvision.vision.pipe.impl.NeuralNetworkPipeResult;
 
 public class Letterbox {
-    double dx;
-    double dy;
-    double scale;
+    public double dx;
+    public double dy;
+    public double scale;
 
     public Letterbox(double dx, double dy, double scale) {
         this.dx = dx;

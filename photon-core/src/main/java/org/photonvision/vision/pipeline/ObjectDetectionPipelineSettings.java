@@ -19,12 +19,13 @@ package org.photonvision.vision.pipeline;
 
 import org.photonvision.common.configuration.NeuralNetworkModelManager;
 import org.photonvision.common.configuration.NeuralNetworkModelsSettings;
-import org.photonvision.vision.objects.Model;
+import org.photonvision.vision.nn.Model;
 
 public class ObjectDetectionPipelineSettings extends AdvancedPipelineSettings {
     public double confidence;
     public double nms; // non maximal suppression
     public NeuralNetworkModelsSettings.ModelProperties model;
+    public boolean enableDepth;
 
     public ObjectDetectionPipelineSettings() {
         super();
@@ -35,9 +36,10 @@ public class ObjectDetectionPipelineSettings extends AdvancedPipelineSettings {
         ledMode = false;
         confidence = .9;
         nms = .45;
+        enableDepth = false;
         model =
                 NeuralNetworkModelManager.getInstance()
-                        .getDefaultModel()
+                        .getDefaultObjectDetectionModel()
                         .map(Model::getProperties)
                         .orElse(null);
     }

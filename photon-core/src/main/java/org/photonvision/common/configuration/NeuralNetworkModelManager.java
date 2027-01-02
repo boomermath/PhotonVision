@@ -39,9 +39,11 @@ import org.photonvision.common.hardware.Platform;
 import org.photonvision.common.logging.LogGroup;
 import org.photonvision.common.logging.Logger;
 import org.photonvision.tflite.TFLiteJNI.TFLiteSource;
-import org.photonvision.vision.objects.Model;
-import org.photonvision.vision.objects.RknnModel;
-import org.photonvision.vision.objects.TFLiteModel;
+import org.photonvision.vision.nn.depth.DepthModel;
+import org.photonvision.vision.nn.depth.MidasV2DepthModel;
+import org.photonvision.vision.nn.objects.ObjectDetectionModel;
+import org.photonvision.vision.nn.objects.RknnModel;
+import org.photonvision.vision.nn.objects.TFLiteModel;
 
 /**
  * Manages the loading of neural network models.
@@ -190,6 +192,10 @@ public class NeuralNetworkModelManager {
                         Family.RUBIK,
                         Version.YOLOV11));
 
+        nnProps.addModelProperties(
+                MidasV2DepthModel.constructDefaultModelProperties(
+                        Path.of(modelsDirectory.getAbsolutePath(), "midas_v2.tflite")));
+
         return nnProps;
     }
 
@@ -254,10 +260,26 @@ public class NeuralNetworkModelManager {
         }
     }
 
+    public enum Task {
+        OBJECT_DETECTION,
+        DEPTH
+    }
+
     public enum Version {
-        YOLOV5,
-        YOLOV8,
-        YOLOV11
+        YOLOV5(Task.OBJECT_DETECTION),
+        YOLOV8(Task.OBJECT_DETECTION),
+        YOLOV11(Task.OBJECT_DETECTION),
+        MIDAS_V2(Task.DEPTH);
+
+        private final Task task;
+
+        Version(Task task) {
+            this.task = task;
+        }
+
+        public Task task() {
+            return task;
+        }
     }
 
     /**
@@ -274,7 +296,9 @@ public class NeuralNetworkModelManager {
      *
      * <p>The first model in the list is the default model.
      */
-    Map<Family, ArrayList<Model>> models;
+    Map<Family, ArrayList<ObjectDetectionModel>> models;
+
+    private final List<DepthModel> depthModels = new ArrayList<>();
 
     /**
      * Retrieves the model with the specified name, assuming it is available under a supported
@@ -285,7 +309,7 @@ public class NeuralNetworkModelManager {
      * @param modelPath the unique identifier of the model to retrieve
      * @return an Optional containing the model if found, or an empty Optional if not found
      */
-    public Optional<Model> getModel(Path modelPath) {
+    public Optional<ObjectDetectionModel> getModel(Path modelPath) {
         if (models == null) {
             return Optional.empty();
         }
@@ -293,7 +317,7 @@ public class NeuralNetworkModelManager {
         // Check if the model exists in any supported backend
         for (Family backend : supportedBackends) {
             if (models.containsKey(backend)) {
-                Optional<Model> model =
+                Optional<ObjectDetectionModel> model =
                         models.get(backend).stream()
                                 .filter(m -> m.getPath().equals(modelPath))
                                 .findFirst();
@@ -307,12 +331,20 @@ public class NeuralNetworkModelManager {
     }
 
     /** The default model when no model is specified. */
-    public Optional<Model> getDefaultModel() {
+    public Optional<ObjectDetectionModel> getDefaultObjectDetectionModel() {
         if (models == null || supportedBackends.isEmpty()) {
             return Optional.empty();
         }
 
         return models.get(supportedBackends.get(0)).stream().findFirst();
+    }
+
+    public Optional<DepthModel> getDefaultDepthModel() {
+        if (models == null || supportedBackends.isEmpty()) {
+            return Optional.empty();
+        }
+
+        return depthModels.stream().findFirst();
     }
 
     // Do checking later on, when we create the model object
@@ -367,8 +399,12 @@ public class NeuralNetworkModelManager {
                     models.get(properties.family()).add(new RknnModel(properties));
                 }
                 case RUBIK -> {
-                    models.get(properties.family())
-                            .add(new TFLiteModel(properties, TFLiteSource.RUBIK));
+                    if (properties.version() == Version.MIDAS_V2) {
+                        depthModels.add(new MidasV2DepthModel(properties));
+                    } else {
+                        models.get(properties.family())
+                                .add(new TFLiteModel(properties, TFLiteSource.QNN));
+                    }
                 }
             }
             logger.info(

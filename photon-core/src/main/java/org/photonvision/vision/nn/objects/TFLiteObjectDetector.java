@@ -15,36 +15,27 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package org.photonvision.vision.objects;
+package org.photonvision.vision.nn.objects;
 
 import java.awt.Color;
-import java.lang.ref.Cleaner;
-import java.lang.ref.Cleaner.Cleanable;
 import java.util.List;
 import org.opencv.core.Mat;
 import org.opencv.core.Size;
 import org.photonvision.common.logging.LogGroup;
 import org.photonvision.common.logging.Logger;
 import org.photonvision.common.util.ColorHelper;
-import org.photonvision.rknn.RknnJNI;
+import org.photonvision.tflite.TFLiteJNI;
+import org.photonvision.tflite.TFLiteJNI.TFLiteSource;
+import org.photonvision.vision.nn.TFLiteRuntime;
 import org.photonvision.vision.pipe.impl.NeuralNetworkPipeResult;
 
-/** Manages an object detector using the rknn backend. */
-public class RknnObjectDetector implements ObjectDetector {
-    private static final Logger logger = new Logger(RknnObjectDetector.class, LogGroup.General);
+/** Manages an object detector using the TFLite backend. */
+public class TFLiteObjectDetector implements ObjectDetector {
+    private static final Logger logger = new Logger(TFLiteObjectDetector.class, LogGroup.General);
 
-    private static final Cleaner cleaner = Cleaner.create();
+    private final TFLiteRuntime runtime;
 
-    private final Cleanable cleanable;
-
-    private static Runnable cleanupAction(long ptr) {
-        return () -> RknnJNI.destroy(ptr);
-    }
-
-    /** Pointer to the native object */
-    private final long objPointer;
-
-    private final RknnModel model;
+    private final TFLiteModel model;
 
     private final Size inputSize;
 
@@ -52,40 +43,26 @@ public class RknnObjectDetector implements ObjectDetector {
 
     /** Returns the model in use by this detector. */
     @Override
-    public RknnModel getModel() {
+    public TFLiteModel getModel() {
         return model;
     }
 
     /**
-     * Creates a new RknnObjectDetector from the given model.
+     * Creates a new TFLite detector from the given model.
      *
      * @param model The model to create the detector from.
-     * @param inputSize The required image dimensions for the model. Images will be {@link
-     *     Letterbox}ed to this shape.
+     * @param backend The backend to run the detector on.
      */
-    public RknnObjectDetector(RknnModel model) {
+    public TFLiteObjectDetector(TFLiteModel model, TFLiteSource backend) {
         this.model = model;
         this.inputSize =
                 new Size(model.properties.resolutionWidth(), model.properties.resolutionHeight());
 
-        // Create the detector
-        objPointer =
-                RknnJNI.create(
-                        model.modelFile.getPath(),
-                        model.properties.labels().size(),
-                        model.properties.version().ordinal(),
-                        -1);
-        if (objPointer <= 0) {
-            throw new RuntimeException(
-                    "Failed to create detector from path " + model.modelFile.getPath());
-        } else if (!RknnJNI.isQuantized(objPointer)) {
+        this.runtime = new TFLiteRuntime(model, backend);
+        if (!runtime.isQuantized()) {
+            runtime.release();
             throw new UnsupportedOperationException("Model must be quantized.");
         }
-
-        logger.debug("Created detector for model " + model.modelFile.getName());
-
-        // Register the cleaner to release the detector when it goes out of scope
-        cleanable = cleaner.register(this, cleanupAction(objPointer));
     }
 
     /**
@@ -99,7 +76,7 @@ public class RknnObjectDetector implements ObjectDetector {
     }
 
     /**
-     * Detects objects in the given input image using the RknnDetector.
+     * Detects objects in the given input image using the TFLite detector.
      *
      * @param in The input image to perform object detection on.
      * @param nmsThresh The threshold value for non-maximum suppression.
@@ -109,10 +86,11 @@ public class RknnObjectDetector implements ObjectDetector {
      */
     @Override
     public List<NeuralNetworkPipeResult> detect(Mat in, double nmsThresh, double boxThresh) {
-        if (objPointer <= 0) {
-            // Report error and make sure to include the model name
-            logger.error("Detector is not initialized! Model: " + model.modelFile.getName());
-            return List.of();
+        if (!runtime.isValid()) {
+            logger.error(
+                    "Detector is not initialized or has already been released! Model: "
+                            + model.modelFile.getName());
+            return null;
         }
 
         // Resize the frame to the input size of the model
@@ -125,7 +103,8 @@ public class RknnObjectDetector implements ObjectDetector {
 
         // Detect objects in the letterboxed frame
         var results =
-                RknnJNI.detect(objPointer, letterboxed.getNativeObjAddr(), nmsThresh, boxThresh);
+                TFLiteJNI.detectObjects(
+                        runtime.getPtr(), letterboxed.getNativeObjAddr(), boxThresh, nmsThresh);
 
         if (results == null) {
             return List.of();
@@ -140,7 +119,7 @@ public class RknnObjectDetector implements ObjectDetector {
     /** Thread-safe method to release the detector. */
     @Override
     public void release() {
-        cleanable.clean();
+        runtime.release();
         letterboxed.release();
     }
 }

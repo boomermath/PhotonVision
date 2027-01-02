@@ -64,9 +64,9 @@ import org.photonvision.tflite.TFLiteJNI.TFLiteSource;
 import org.photonvision.vision.calibration.CameraCalibrationCoefficients;
 import org.photonvision.vision.camera.CameraQuirk;
 import org.photonvision.vision.camera.PVCameraInfo;
-import org.photonvision.vision.objects.ObjectDetector;
-import org.photonvision.vision.objects.RknnModel;
-import org.photonvision.vision.objects.TFLiteModel;
+import org.photonvision.vision.nn.objects.ObjectDetector;
+import org.photonvision.vision.nn.objects.RknnModel;
+import org.photonvision.vision.nn.objects.TFLiteModel;
 import org.photonvision.vision.processes.VisionSourceManager;
 import org.zeroturnaround.zip.ZipUtil;
 
@@ -821,7 +821,7 @@ public class RequestHandler {
                     objDetector =
                             switch (family) {
                                 case RUBIK ->
-                                        new TFLiteModel(modelProperties, TFLiteSource.RUBIK).load();
+                                        new TFLiteModel(modelProperties, TFLiteSource.QNN).load();
                                 case RKNN -> new RknnModel(modelProperties).load();
                             };
                 } catch (RuntimeException e) {

@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package org.photonvision.vision.objects;
+package org.photonvision.vision.nn.objects;
 
 import java.io.File;
 import java.nio.file.Path;
@@ -23,7 +23,7 @@ import org.photonvision.common.configuration.NeuralNetworkModelManager.Family;
 import org.photonvision.common.configuration.NeuralNetworkModelManager.Version;
 import org.photonvision.common.configuration.NeuralNetworkModelsSettings.ModelProperties;
 
-public class RknnModel implements Model {
+public class RknnModel implements ObjectDetectionModel {
     public final File modelFile;
     public final ModelProperties properties;
 
@@ -63,14 +63,6 @@ public class RknnModel implements Model {
     /** Return the unique identifier for the model. In this case, it's the model's path. */
     public Path getPath() {
         return properties.modelPath();
-    }
-
-    public String getNickname() {
-        return properties.nickname();
-    }
-
-    public Family getFamily() {
-        return properties.family();
     }
 
     public ModelProperties getProperties() {

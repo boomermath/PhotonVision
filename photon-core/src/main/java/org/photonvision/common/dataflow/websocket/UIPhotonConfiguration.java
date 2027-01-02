@@ -63,7 +63,9 @@ public class UIPhotonConfiguration {
                                         ? "Zerocopy Libcamera Working"
                                         : "",
                                 LoadJNI.hasLoaded(JNITypes.MRCAL),
-                                c.getNeuralNetworkProperties().getModels(),
+                                c.getNeuralNetworkProperties()
+                                        .getModelsForTask(
+                                                NeuralNetworkModelManager.Task.OBJECT_DETECTION),
                                 NeuralNetworkModelManager.getInstance().getSupportedBackends(),
                                 c.getHardwareConfig().deviceName.isEmpty()
                                         ? Platform.getHardwareModel()

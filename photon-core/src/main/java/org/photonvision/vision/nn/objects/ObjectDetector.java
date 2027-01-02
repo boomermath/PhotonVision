@@ -15,11 +15,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package org.photonvision.vision.objects;
+package org.photonvision.vision.nn.objects;
 
 import java.util.List;
 import org.opencv.core.Mat;
 import org.photonvision.common.configuration.NeuralNetworkModelManager;
+import org.photonvision.vision.nn.Model;
 import org.photonvision.vision.opencv.Releasable;
 import org.photonvision.vision.pipe.impl.NeuralNetworkPipeResult;
 

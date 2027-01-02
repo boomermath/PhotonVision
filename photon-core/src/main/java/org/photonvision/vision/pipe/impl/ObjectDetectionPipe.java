@@ -21,9 +21,9 @@ import java.util.List;
 import java.util.Optional;
 import org.opencv.core.Mat;
 import org.photonvision.common.configuration.NeuralNetworkModelManager;
-import org.photonvision.vision.objects.Model;
-import org.photonvision.vision.objects.NullModel;
-import org.photonvision.vision.objects.ObjectDetector;
+import org.photonvision.vision.nn.objects.NullModel;
+import org.photonvision.vision.nn.objects.ObjectDetectionModel;
+import org.photonvision.vision.nn.objects.ObjectDetector;
 import org.photonvision.vision.opencv.CVMat;
 import org.photonvision.vision.pipe.CVPipe;
 
@@ -35,8 +35,9 @@ public class ObjectDetectionPipe
     private ObjectDetector detector;
 
     public ObjectDetectionPipe() {
-        Optional<Model> defaultModel = NeuralNetworkModelManager.getInstance().getDefaultModel();
-        detector = defaultModel.map(Model::load).orElse(NullModel.getInstance());
+        Optional<ObjectDetectionModel> defaultModel =
+                NeuralNetworkModelManager.getInstance().getDefaultObjectDetectionModel();
+        detector = defaultModel.map(ObjectDetectionModel::load).orElse(NullModel.getInstance());
     }
 
     @Override
@@ -60,7 +61,8 @@ public class ObjectDetectionPipe
         detector.release();
     }
 
-    public static record ObjectDetectionPipeParams(double confidence, double nms, Model model) {}
+    public static record ObjectDetectionPipeParams(
+            double confidence, double nms, ObjectDetectionModel model) {}
 
     public List<String> getClassNames() {
         return detector.getClasses();
