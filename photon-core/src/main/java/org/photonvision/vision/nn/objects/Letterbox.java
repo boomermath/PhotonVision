@@ -29,9 +29,9 @@ import org.opencv.imgproc.Imgproc;
 import org.photonvision.vision.pipe.impl.NeuralNetworkPipeResult;
 
 public class Letterbox {
-    public double dx;
-    public double dy;
-    public double scale;
+    double dx;
+    double dy;
+    double scale;
 
     public Letterbox(double dx, double dy, double scale) {
         this.dx = dx;
