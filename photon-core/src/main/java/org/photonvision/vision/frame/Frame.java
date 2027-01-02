@@ -19,7 +19,6 @@ package org.photonvision.vision.frame;
 
 import org.photonvision.common.logging.LogGroup;
 import org.photonvision.common.logging.Logger;
-import org.photonvision.vision.nn.depth.DepthMap;
 import org.photonvision.vision.opencv.CVMat;
 import org.photonvision.vision.opencv.Releasable;
 import org.wpilib.networktables.NetworkTablesJNI;
@@ -36,9 +35,6 @@ public class Frame implements Releasable {
     public final FrameThresholdType type;
 
     public final FrameStaticProperties frameStaticProperties;
-
-    // Optional relative depth of the color image, owned by this frame
-    private DepthMap depthMap = null;
 
     public Frame(
             long sequenceID,
@@ -94,17 +90,6 @@ public class Frame implements Releasable {
         processedImage.getMat().copyTo(destFrame.processedImage.getMat());
     }
 
-    /** Returns the depth map of this frame, or null if depth was not computed. */
-    public DepthMap getDepthMap() {
-        return depthMap;
-    }
-
-    /** Attaches a depth map to this frame, which takes ownership and releases it with the frame. */
-    public void setDepthMap(DepthMap depthMap) {
-        if (this.depthMap != null && this.depthMap != depthMap) this.depthMap.release();
-        this.depthMap = depthMap;
-    }
-
     @Override
     public void release() {
         logger.trace(
@@ -118,6 +103,5 @@ public class Frame implements Releasable {
 
         colorImage.release();
         processedImage.release();
-        if (depthMap != null) depthMap.release();
     }
 }

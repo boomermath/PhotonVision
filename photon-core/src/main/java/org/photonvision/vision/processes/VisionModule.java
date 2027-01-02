@@ -56,11 +56,13 @@ import org.photonvision.vision.camera.csi.LibcameraGpuSource;
 import org.photonvision.vision.frame.Frame;
 import org.photonvision.vision.frame.consumer.FileSaveFrameConsumer;
 import org.photonvision.vision.frame.consumer.MJPGFrameConsumer;
+import org.photonvision.vision.nn.depth.DepthMap;
 import org.photonvision.vision.pipeline.AdvancedPipelineSettings;
 import org.photonvision.vision.pipeline.OutputStreamPipeline;
 import org.photonvision.vision.pipeline.ReflectivePipelineSettings;
 import org.photonvision.vision.pipeline.UICalibrationData;
 import org.photonvision.vision.pipeline.result.CVPipelineResult;
+import org.photonvision.vision.pipeline.result.ObjectDetectionPipelineResult;
 import org.photonvision.vision.target.TargetModel;
 import org.photonvision.vision.target.TrackedTarget;
 import org.wpilib.vision.camera.CameraServerJNI;
@@ -266,6 +268,7 @@ public class VisionModule implements AutoCloseable {
 
         private final Object frameLock = new Object();
         private Frame latestFrame;
+        private DepthMap latestDepthMap;
         private AdvancedPipelineSettings settings = new AdvancedPipelineSettings();
         private List<TrackedTarget> targets = new ArrayList<>();
 
@@ -278,17 +281,23 @@ public class VisionModule implements AutoCloseable {
         public void updateData(
                 Frame inputOutputFrame,
                 AdvancedPipelineSettings settings,
-                List<TrackedTarget> targets) {
+                List<TrackedTarget> targets,
+                DepthMap depthMap) {
             synchronized (frameLock) {
                 if (shouldRun && this.latestFrame != null) {
                     logger.trace("Fell behind; releasing last unused Mats");
                     this.latestFrame.release();
+                    if (this.latestDepthMap != null) {
+                        this.latestDepthMap.release();
+                        this.latestDepthMap = null;
+                    }
                     if (this.targets != null) {
                         this.targets.forEach(TrackedTarget::release);
                     }
                 }
 
                 this.latestFrame = inputOutputFrame;
+                this.latestDepthMap = depthMap;
                 this.settings = settings;
                 this.targets = targets;
 
@@ -300,12 +309,15 @@ public class VisionModule implements AutoCloseable {
         public void run() {
             while (!Thread.interrupted()) {
                 final Frame m_frame;
+                final DepthMap m_depthMap;
                 final AdvancedPipelineSettings settings;
                 final List<TrackedTarget> targets;
                 final boolean shouldRun;
                 synchronized (frameLock) {
                     m_frame = this.latestFrame;
                     this.latestFrame = null;
+                    m_depthMap = this.latestDepthMap;
+                    this.latestDepthMap = null;
 
                     settings = this.settings;
                     targets = this.targets;
@@ -316,7 +328,8 @@ public class VisionModule implements AutoCloseable {
                 if (shouldRun) {
                     try {
                         CVPipelineResult osr =
-                                outputStreamPipeline.process(m_frame, settings, targets);
+                                outputStreamPipeline.process(
+                                        m_frame, settings, targets, m_depthMap);
                         consumeResults(m_frame, targets);
                     } catch (Exception e) {
                         // Never die
@@ -324,6 +337,9 @@ public class VisionModule implements AutoCloseable {
                     } finally {
                         if (targets != null) {
                             targets.forEach(TrackedTarget::release);
+                        }
+                        if (m_depthMap != null) {
+                            m_depthMap.release();
                         }
                         try {
                             m_frame.release();
@@ -817,7 +833,12 @@ public class VisionModule implements AutoCloseable {
         if (result.inputAndOutputFrame != null
                 && (pipelineManager.getCurrentPipelineSettings()
                         instanceof AdvancedPipelineSettings settings)) {
-            streamRunnable.updateData(result.inputAndOutputFrame, settings, result.targets);
+            DepthMap depthMap =
+                    result instanceof ObjectDetectionPipelineResult od
+                            ? od.takeDepthMap()
+                            : null;
+            streamRunnable.updateData(
+                    result.inputAndOutputFrame, settings, result.targets, depthMap);
             // The streamRunnable manages releasing in this case
         } else {
             consumeResults(result.inputAndOutputFrame, result.targets);

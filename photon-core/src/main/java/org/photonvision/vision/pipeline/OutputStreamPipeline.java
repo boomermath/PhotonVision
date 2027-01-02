@@ -106,6 +106,14 @@ public class OutputStreamPipeline implements Releasable {
             Frame inputAndOutputFrame,
             AdvancedPipelineSettings settings,
             List<TrackedTarget> targetsToDraw) {
+        return process(inputAndOutputFrame, settings, targetsToDraw, null);
+    }
+
+    public CVPipelineResult process(
+            Frame inputAndOutputFrame,
+            AdvancedPipelineSettings settings,
+            List<TrackedTarget> targetsToDraw,
+            DepthMap depthMap) {
         setPipeParams(inputAndOutputFrame.frameStaticProperties, settings);
         var inMat = inputAndOutputFrame.colorImage.getMat();
         var outMat = inputAndOutputFrame.processedImage.getMat();
@@ -121,7 +129,6 @@ public class OutputStreamPipeline implements Releasable {
             // Object detection has no processed image of its own, so fill it in from the
             // already-resized input: either the depth heatmap or a plain copy
             long start = System.nanoTime();
-            DepthMap depthMap = inputAndOutputFrame.getDepthMap();
             if (depthMap != null && settings.outputShouldShow) {
                 depthMap.drawDepthMap(inMat, outMat);
             } else {

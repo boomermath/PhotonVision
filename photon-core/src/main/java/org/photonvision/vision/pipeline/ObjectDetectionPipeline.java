@@ -29,14 +29,14 @@ import org.photonvision.vision.opencv.DualOffsetValues;
 import org.photonvision.vision.pipe.CVPipe.CVPipeResult;
 import org.photonvision.vision.pipe.impl.*;
 import org.photonvision.vision.pipe.impl.ObjectDetectionPipe.ObjectDetectionPipeParams;
-import org.photonvision.vision.pipeline.result.CVPipelineResult;
+import org.photonvision.vision.pipeline.result.ObjectDetectionPipelineResult;
 import org.photonvision.vision.target.PotentialTarget;
 import org.photonvision.vision.target.TargetOrientation;
 import org.photonvision.vision.target.TrackedTarget;
 import org.wpilib.util.Pair;
 
 public class ObjectDetectionPipeline
-        extends CVPipeline<CVPipelineResult, ObjectDetectionPipelineSettings> {
+        extends CVPipeline<ObjectDetectionPipelineResult, ObjectDetectionPipelineSettings> {
     private final CalculateFPSPipe calculateFPSPipe = new CalculateFPSPipe();
     private final ObjectDetectionPipe objectDetectorPipe = new ObjectDetectionPipe();
     private final SortContoursPipe sortContoursPipe = new SortContoursPipe();
@@ -116,7 +116,8 @@ public class ObjectDetectionPipeline
     }
 
     @Override
-    protected CVPipelineResult process(Frame frame, ObjectDetectionPipelineSettings settings) {
+    protected ObjectDetectionPipelineResult process(
+            Frame frame, ObjectDetectionPipelineSettings settings) {
         long sumPipeNanosElapsed = 0;
 
         CVPipeResult<List<NeuralNetworkPipeResult>> neuralNetworkResult =
@@ -136,9 +137,7 @@ public class ObjectDetectionPipeline
         CVPipeResult<DepthMap> depthResult = depthDetectionPipe.run(frame.colorImage);
         sumPipeNanosElapsed += depthResult.nanosElapsed;
 
-        // The frame owns the depth map from here on. OutputStreamPipeline draws it if needed
         DepthMap depthMap = depthResult.output;
-        frame.setDepthMap(depthMap);
 
         // Depth replaces the contour sort mode, unless it is disabled or unavailable
         CVPipeResult<List<PotentialTarget>> sortResult =
@@ -154,13 +153,14 @@ public class ObjectDetectionPipeline
         var fpsResult = calculateFPSPipe.run(null);
         var fps = fpsResult.output;
 
-        return new CVPipelineResult(
+        return new ObjectDetectionPipelineResult(
                 frame.sequenceID,
                 sumPipeNanosElapsed,
                 fps,
                 collect2dTargetsResult.output,
                 frame,
-                names);
+                names,
+                depthMap);
     }
 
     @Override
