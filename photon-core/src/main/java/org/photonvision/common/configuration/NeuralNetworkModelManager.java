@@ -298,7 +298,7 @@ public class NeuralNetworkModelManager {
      */
     Map<Family, ArrayList<ObjectDetectionModel>> models;
 
-    private final List<DepthModel> depthModels = new ArrayList<>();
+    private List<DepthModel> depthModels = new ArrayList<>();
 
     /**
      * Retrieves the model with the specified name, assuming it is available under a supported
@@ -434,6 +434,7 @@ public class NeuralNetworkModelManager {
         }
 
         models = new HashMap<>();
+        depthModels = new ArrayList<>();
 
         try (Stream<Path> files = Files.walk(modelsDirectory.toPath())) {
             files.filter(Files::isRegularFile)
@@ -453,6 +454,7 @@ public class NeuralNetworkModelManager {
         models.forEach(
                 (backend, backendModels) ->
                         backendModels.sort((a, b) -> a.getPath().compareTo(b.getPath())));
+        depthModels.sort((a, b) -> a.getPath().compareTo(b.getPath()));
 
         // Log
         StringBuilder sb = new StringBuilder();

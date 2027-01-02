@@ -43,6 +43,7 @@ public class ObjectDetectionPipeline
     private final Collect2dTargetsPipe collect2dTargetsPipe = new Collect2dTargetsPipe();
     private final FilterObjectDetectionsPipe filterContoursPipe = new FilterObjectDetectionsPipe();
     private final DepthDetectionPipe depthDetectionPipe = new DepthDetectionPipe();
+    private final SortByDepthPipe sortByDepthPipe = new SortByDepthPipe();
 
     public static final FrameThresholdType PROCESSING_TYPE = FrameThresholdType.NONE;
 
@@ -109,6 +110,9 @@ public class ObjectDetectionPipeline
 
         depthDetectionPipe.setParams(
                 new DepthDetectionPipe.DepthDetectionPipeParams(settings.enableDepth));
+
+        sortByDepthPipe.setParams(
+                new SortByDepthPipe.SortByDepthParams(settings.outputMaximumTargets));
     }
 
     @Override
@@ -124,43 +128,39 @@ public class ObjectDetectionPipeline
         var filterContoursResult = filterContoursPipe.run(neuralNetworkResult.output);
         sumPipeNanosElapsed += filterContoursResult.nanosElapsed;
 
-        CVPipeResult<List<PotentialTarget>> sortContoursResult =
-                sortContoursPipe.run(
-                        filterContoursResult.output.stream()
-                                .map(shape -> new PotentialTarget(shape))
-                                .toList());
-        sumPipeNanosElapsed += sortContoursResult.nanosElapsed;
+        List<PotentialTarget> potentialTargets =
+                filterContoursResult.output.stream()
+                        .map(shape -> new PotentialTarget(shape))
+                        .toList();
+
+        CVPipeResult<DepthMap> depthResult = depthDetectionPipe.run(frame.colorImage);
+        sumPipeNanosElapsed += depthResult.nanosElapsed;
+
+        // The frame owns the depth map from here on. OutputStreamPipeline draws it if needed
+        DepthMap depthMap = depthResult.output;
+        frame.setDepthMap(depthMap);
+
+        // Depth replaces the contour sort mode, unless it is disabled or unavailable
+        CVPipeResult<List<PotentialTarget>> sortResult =
+                depthMap != null
+                        ? sortByDepthPipe.run(Pair.of(depthMap, potentialTargets))
+                        : sortContoursPipe.run(potentialTargets);
+        sumPipeNanosElapsed += sortResult.nanosElapsed;
 
         CVPipeResult<List<TrackedTarget>> collect2dTargetsResult =
-                collect2dTargetsPipe.run(sortContoursResult.output);
+                collect2dTargetsPipe.run(sortResult.output);
         sumPipeNanosElapsed += collect2dTargetsResult.nanosElapsed;
-
-        List<TrackedTarget> collectedTargets = collect2dTargetsResult.output;
-
-        var depthDetection = depthDetectionPipe.run(Pair.of(frame.colorImage, collectedTargets));
-        sumPipeNanosElapsed += depthDetection.nanosElapsed;
-
-        var src = frame.colorImage.getMat();
-        var dst = frame.processedImage.getMat();
-
-        // we copy over depth map if it is available, and the user
-        // has indicated via the UI toggle that they want to view the processed stream
-        long start = System.nanoTime();
-        try (DepthMap depthMap = depthDetection.output) {
-            if (depthMap != null && settings.outputShouldShow) {
-                depthMap.drawDepthMap(src, dst);
-            } else {
-                src.copyTo(dst);
-            }
-        }
-        sumPipeNanosElapsed += (System.nanoTime() - start);
-        // rather than making another pipe class, we just time the drawing directly
 
         var fpsResult = calculateFPSPipe.run(null);
         var fps = fpsResult.output;
 
         return new CVPipelineResult(
-                frame.sequenceID, sumPipeNanosElapsed, fps, collectedTargets, frame, names);
+                frame.sequenceID,
+                sumPipeNanosElapsed,
+                fps,
+                collect2dTargetsResult.output,
+                frame,
+                names);
     }
 
     @Override
@@ -171,6 +171,7 @@ public class ObjectDetectionPipeline
         collect2dTargetsPipe.release();
         filterContoursPipe.release();
         depthDetectionPipe.release();
+        sortByDepthPipe.release();
         super.release();
     }
 }

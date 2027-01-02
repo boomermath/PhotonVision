@@ -21,7 +21,7 @@ import java.nio.file.Path;
 import java.util.List;
 import org.opencv.core.Mat;
 import org.photonvision.common.configuration.NeuralNetworkModelsSettings.ModelProperties;
-import org.photonvision.vision.nn.Model;
+import org.photonvision.vision.nn.common.Model;
 import org.photonvision.vision.pipe.impl.NeuralNetworkPipeResult;
 
 /**

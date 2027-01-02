@@ -149,6 +149,7 @@ const depthAvailable = computed(() => useSettingsStore().general.supportedBacken
       label="Target Sort"
       tooltip="Chooses the sorting mode used to determine the 'best' targets to provide to user code"
       :select-cols="interactiveCols"
+      :disabled="depthAvailable && currentPipelineSettings.enableDepth"
       :items="[
         { value: ContourSortMode.Largest, name: 'Largest' },
         { value: ContourSortMode.Smallest, name: 'Smallest' },
@@ -167,8 +168,8 @@ const depthAvailable = computed(() => useSettingsStore().general.supportedBacken
       v-if="depthAvailable"
       v-model="currentPipelineSettings.enableDepth"
       :switch-cols="interactiveCols"
-      label="Depth Overlay"
-      tooltip="Run a depth model on this stream to sort detections by relative closeness and overlay a depth heatmap on the output stream."
+      label="Depth Sort"
+      tooltip="Run a depth model and sort detections by relative closeness. Overrides target sort."
       @update:modelValue="
         (value: boolean | undefined) =>
           value !== undefined && useCameraSettingsStore().changeCurrentPipelineSetting({ enableDepth: value }, false)

@@ -26,7 +26,8 @@ import org.photonvision.common.logging.Logger;
 import org.photonvision.common.util.ColorHelper;
 import org.photonvision.tflite.TFLiteJNI;
 import org.photonvision.tflite.TFLiteJNI.TFLiteSource;
-import org.photonvision.vision.nn.TFLiteRuntime;
+import org.photonvision.vision.nn.common.Letterbox;
+import org.photonvision.vision.nn.common.TFLiteRuntime;
 import org.photonvision.vision.pipe.impl.NeuralNetworkPipeResult;
 
 /** Manages an object detector using the TFLite backend. */

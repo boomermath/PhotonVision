@@ -1,3 +1,20 @@
+/*
+ * Copyright (C) Photon Vision.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
 package org.photonvision.vision.nn.depth;
 
 import org.opencv.core.Core;
@@ -8,9 +25,8 @@ import org.opencv.core.Point;
 import org.opencv.core.Rect;
 import org.opencv.core.RotatedRect;
 import org.opencv.core.Scalar;
-import org.opencv.core.Size;
 import org.opencv.imgproc.Imgproc;
-import org.photonvision.vision.nn.objects.Letterbox;
+import org.photonvision.vision.nn.common.Letterbox;
 
 /**
  * Relative depth for one frame, backed by the raw (still quantized) CV_8UC1 model output. Larger
@@ -26,6 +42,10 @@ public class MidasV2DepthMap implements DepthMap {
     private final Mat depth;
     private final Letterbox letterbox;
 
+    /**
+     * @param depthOutputMatrix Raw model output, the same size as the resized model input
+     * @param letterbox The transform applied to the original frame before running the model
+     */
     public MidasV2DepthMap(Mat depthOutputMatrix, Letterbox letterbox) {
         this.depth = depthOutputMatrix;
         this.letterbox = letterbox;
@@ -54,8 +74,13 @@ public class MidasV2DepthMap implements DepthMap {
             return 0;
         }
 
+        // Transform corners, not RotatedRect size/angle: minAreaRect often returns -90 deg with
+        // width and height swapped, which is wrong after an anisotropic resize.
         Point[] vertices = new Point[4];
-        toLetterboxed(rect).points(vertices);
+        rect.points(vertices);
+        for (int i = 0; i < vertices.length; i++) {
+            vertices[i] = letterbox.toLetterboxed(vertices[i]);
+        }
 
         int minX = Integer.MAX_VALUE;
         int minY = Integer.MAX_VALUE;
@@ -111,8 +136,9 @@ public class MidasV2DepthMap implements DepthMap {
     }
 
     /**
-     * Writes a BGR plasma heatmap of this depth map into {@code dst}, cropped out of the letterbox
-     * padding and resized to {@code src}.
+     * Writes a BGR plasma heatmap of this depth map into {@code dst}, cropped to the original-frame
+     * content of the model input and resized to {@code src}, which may be a scaled version of the
+     * original frame.
      */
     @Override
     public void drawDepthMap(Mat src, Mat dst) {
@@ -122,7 +148,7 @@ public class MidasV2DepthMap implements DepthMap {
 
         Rect roi = null;
         if (!isEmpty()) {
-            Rect content = contentRect(src.size());
+            Rect content = letterbox.getContentRect(depth.size());
             roi = clip(content.x, content.y, content.x + content.width, content.y + content.height);
         }
         if (roi == null) {
@@ -145,35 +171,6 @@ public class MidasV2DepthMap implements DepthMap {
         }
     }
 
-    /**
-     * Maps a rotated rect from original-frame coordinates into letterboxed tensor coordinates.
-     *
-     * @param original Rect in the original (unletterboxed) image
-     * @return The same rect in letterboxed image space
-     */
-    private RotatedRect toLetterboxed(RotatedRect original) {
-        double cx = original.center.x * letterbox.scale + letterbox.dx;
-        double cy = original.center.y * letterbox.scale + letterbox.dy;
-        double width = original.size.width * letterbox.scale;
-        double height = original.size.height * letterbox.scale;
-        return new RotatedRect(new Point(cx, cy), new Size(width, height), original.angle);
-    }
-
-    /**
-     * Returns the rectangle of original-image content inside a letterboxed tensor, excluding
-     * padding.
-     *
-     * @param originalSize Size of the original (unletterboxed) frame
-     * @return Crop rect in letterboxed coordinates
-     */
-    private Rect contentRect(Size originalSize) {
-        int left = (int) Math.round(letterbox.dx - 0.1f);
-        int top = (int) Math.round(letterbox.dy - 0.1f);
-        int width = (int) Math.round(originalSize.width * letterbox.scale);
-        int height = (int) Math.round(originalSize.height * letterbox.scale);
-        return new Rect(left, top, width, height);
-    }
-
     /** Clips a half-open box to the depth map, returning null if nothing remains. */
     private Rect clip(int x0, int y0, int x1, int y1) {
         int left = Math.max(x0, 0);
@@ -183,6 +180,7 @@ public class MidasV2DepthMap implements DepthMap {
         return width > 0 && height > 0 ? new Rect(left, top, width, height) : null;
     }
 
+    @Override
     public boolean isEmpty() {
         return depth == null || depth.empty();
     }

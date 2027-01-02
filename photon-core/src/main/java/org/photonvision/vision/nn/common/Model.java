@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package org.photonvision.vision.nn;
+package org.photonvision.vision.nn.common;
 
 import java.nio.file.Path;
 import org.photonvision.common.configuration.NeuralNetworkModelsSettings.ModelProperties;

@@ -20,6 +20,7 @@ package org.photonvision.vision.pipeline;
 import java.util.List;
 import org.photonvision.vision.frame.Frame;
 import org.photonvision.vision.frame.FrameStaticProperties;
+import org.photonvision.vision.nn.depth.DepthMap;
 import org.photonvision.vision.opencv.DualOffsetValues;
 import org.photonvision.vision.opencv.Releasable;
 import org.photonvision.vision.pipe.impl.*;
@@ -116,9 +117,21 @@ public class OutputStreamPipeline implements Releasable {
         if (!inEmpty)
             sumPipeNanosElapsed += pipeProfileNanos[0] = resizeImagePipe.run(inMat).nanosElapsed;
 
-        boolean outEmpty = outMat.empty();
-        if (!outEmpty)
+        if (settings instanceof ObjectDetectionPipelineSettings) {
+            // Object detection has no processed image of its own, so fill it in from the
+            // already-resized input: either the depth heatmap or a plain copy
+            long start = System.nanoTime();
+            DepthMap depthMap = inputAndOutputFrame.getDepthMap();
+            if (depthMap != null && settings.outputShouldShow) {
+                depthMap.drawDepthMap(inMat, outMat);
+            } else {
+                inMat.copyTo(outMat);
+            }
+            sumPipeNanosElapsed += pipeProfileNanos[1] = System.nanoTime() - start;
+        } else if (!outMat.empty()) {
             sumPipeNanosElapsed += pipeProfileNanos[1] = resizeImagePipe.run(outMat).nanosElapsed;
+        }
+        boolean outEmpty = outMat.empty();
 
         // Only attempt drawing on a non-empty frame
         if (!outEmpty) {

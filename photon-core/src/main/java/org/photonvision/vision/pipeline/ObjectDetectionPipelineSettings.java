@@ -19,7 +19,7 @@ package org.photonvision.vision.pipeline;
 
 import org.photonvision.common.configuration.NeuralNetworkModelManager;
 import org.photonvision.common.configuration.NeuralNetworkModelsSettings;
-import org.photonvision.vision.nn.Model;
+import org.photonvision.vision.nn.common.Model;
 
 public class ObjectDetectionPipelineSettings extends AdvancedPipelineSettings {
     public double confidence;

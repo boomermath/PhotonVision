@@ -28,6 +28,4 @@ public interface DepthEstimator extends Releasable {
      * @return The depth map, owned by the caller, or null if the estimator is not loaded
      */
     DepthMap depth(Mat in);
-
-    boolean isLoaded();
 }

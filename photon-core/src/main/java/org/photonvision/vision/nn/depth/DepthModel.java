@@ -17,7 +17,7 @@
 
 package org.photonvision.vision.nn.depth;
 
-import org.photonvision.vision.nn.Model;
+import org.photonvision.vision.nn.common.Model;
 
 public interface DepthModel extends Model {
     DepthEstimator load();
